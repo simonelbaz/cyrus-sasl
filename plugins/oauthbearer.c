@@ -58,7 +58,7 @@
 
 /*****************************  Server Section  *****************************/
 
-static int plain_server_mech_new(void *glob_context __attribute__((unused)), 
+static int oauthbearer_server_mech_new(void *glob_context __attribute__((unused)), 
 				 sasl_server_params_t *sparams,
 				 const char *challenge __attribute__((unused)),
 				 unsigned challen __attribute__((unused)),
@@ -154,6 +154,13 @@ static int oauthbearer_server_mech_step(void *conn_context __attribute__((unused
     while ((lup < clientinlen) && (clientin[lup] != field_sep) && (clientin[lup] != 0)) ++lup;
     
     auth_len = (unsigned) (clientin + lup - auth);
+
+    /* get last separator */
+    lup++;
+    if(clientin[lup] != field_sep) {
+	SETERROR(params->utils, "Missing last separator at the end");
+	return SASL_BADPROT;
+    }
     
     if (lup != clientinlen) {
 	SETERROR(params->utils,
@@ -166,7 +173,7 @@ static int oauthbearer_server_mech_step(void *conn_context __attribute__((unused
 	return SASL_BADAUTH;
     }
     
-    /* this kinda sucks. we need password to be null terminated
+    /* this kinda sucks. we need auth to be null terminated
        but we can't assume there is an allocated byte at the end
        of password so we have to copy it */
     authcopy = params->utils->malloc(auth_len + 1);    
@@ -175,27 +182,16 @@ static int oauthbearer_server_mech_step(void *conn_context __attribute__((unused
 	return SASL_NOMEM;
     }
     
-    strncpy(passcopy, password, password_len);
-    passcopy[password_len] = '\0';
+    strncpy(authcopy, auth, auth_len);
+    authcopy[auth_len] = '\0';
    
-    /* Canonicalize userid first, so that password verification is only
-     * against the canonical id */
-    if (!author || !*author) {
-	author = authen;
-	canon_flags = SASL_CU_AUTHZID;
-    } else if (strcmp(author, authen) == 0) {
-	/* While this isn't going to find out that <user> and <user>@<defaultdomain>
-	   are the same thing, this is good enough for many cases */
-	canon_flags = SASL_CU_AUTHZID;
-    }
-
     result = params->canon_user(params->utils->conn,
-				authen,
+				authcopy,
 				0,
 				SASL_CU_AUTHID | canon_flags | SASL_CU_EXTERNALLY_VERIFIED,
 				oparams);
     if (result != SASL_OK) {
-	_plug_free_string(params->utils, &passcopy);
+	_plug_free_string(params->utils, &authcopy);
 	return result;
     }
 
@@ -205,10 +201,10 @@ static int oauthbearer_server_mech_step(void *conn_context __attribute__((unused
     result = params->utils->checkpass(params->utils->conn,
 				      oparams->authid,
 				      oparams->alen,
-				      passcopy,
-				      password_len);
+				      authcopy,
+				      auth_len);
     
-    _plug_free_string(params->utils, &passcopy);
+    _plug_free_string(params->utils, &authcopy);
     
     if (result != SASL_OK) {
 	params->utils->seterror(params->utils->conn, 0,
@@ -241,7 +237,7 @@ static int oauthbearer_server_mech_step(void *conn_context __attribute__((unused
 	}
 
 	result = params->canon_user(params->utils->conn,
-				    author,
+				    authcopy,
 				    0,
 				    SASL_CU_AUTHZID,
 				    oparams);
@@ -263,7 +259,7 @@ static int oauthbearer_server_mech_step(void *conn_context __attribute__((unused
     return SASL_OK;
 }
 
-static sasl_server_plug_t plain_server_plugins[] = 
+static sasl_server_plug_t oauthbearer_server_plugins[] = 
 {
     {
 	"OAUTHBEARER",			/* mech_name */
@@ -273,7 +269,7 @@ static sasl_server_plug_t plain_server_plugins[] =
 	SASL_FEAT_WANT_CLIENT_FIRST
 	| SASL_FEAT_ALLOWS_PROXY,	/* features */
 	NULL,				/* glob_context */
-	&plain_server_mech_new,		/* mech_new */
+	&oauthbearer_server_mech_new,	/* mech_new */
 	&oauthbearer_server_mech_step,	/* mech_step */
 	NULL,				/* mech_dispose */
 	NULL,				/* mech_free */
@@ -285,19 +281,19 @@ static sasl_server_plug_t plain_server_plugins[] =
     }
 };
 
-int plain_server_plug_init(const sasl_utils_t *utils,
+int oauthbearer_server_plug_init(const sasl_utils_t *utils,
 			   int maxversion,
 			   int *out_version,
 			   sasl_server_plug_t **pluglist,
 			   int *plugcount)
 {
     if (maxversion < SASL_SERVER_PLUG_VERSION) {
-	SETERROR(utils, "PLAIN version mismatch");
+	SETERROR(utils, "OAUTHBEARER version mismatch");
 	return SASL_BADVERS;
     }
     
     *out_version = SASL_SERVER_PLUG_VERSION;
-    *pluglist = plain_server_plugins;
+    *pluglist = oauthbearer_server_plugins;
     *plugcount = 1;  
     
     return SASL_OK;
@@ -310,7 +306,7 @@ typedef struct client_context {
     unsigned out_buf_len;
 } client_context_t;
 
-static int plain_client_mech_new(void *glob_context __attribute__((unused)),
+static int oauthbearer_client_mech_new(void *glob_context __attribute__((unused)),
 				 sasl_client_params_t *params,
 				 void **conn_context)
 {
