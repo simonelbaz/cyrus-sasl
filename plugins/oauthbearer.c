@@ -138,7 +138,7 @@ static int oauthbearer_server_mech_step(void *conn_context __attribute__((unused
     
     if (lup >= clientinlen) {
 	params->utils->seterror(params->utils->conn, 0,
-				"Can only find ncomma, host, port (no password)");
+				"Can only find ncommaa, host, port (no password)");
 	return SASL_BADPROT;
     }
     
@@ -186,7 +186,7 @@ static int oauthbearer_server_mech_step(void *conn_context __attribute__((unused
     authcopy[auth_len] = '\0';
    
     result = params->canon_user(params->utils->conn,
-				authcopy,
+				ncommaa,
 				0,
 				SASL_CU_AUTHID | canon_flags | SASL_CU_EXTERNALLY_VERIFIED,
 				oparams);
@@ -237,7 +237,7 @@ static int oauthbearer_server_mech_step(void *conn_context __attribute__((unused
 	}
 
 	result = params->canon_user(params->utils->conn,
-				    authcopy,
+				    ncommaa,
 				    0,
 				    SASL_CU_AUTHZID,
 				    oparams);
@@ -326,7 +326,7 @@ static int oauthbearer_client_mech_new(void *glob_context __attribute__((unused)
     return SASL_OK;
 }
 
-static int plain_client_mech_step(void *conn_context,
+static int oauthbearer_client_mech_step(void *conn_context,
 				  sasl_client_params_t *params,
 				  const char *serverin __attribute__((unused)),
 				  unsigned serverinlen,
@@ -473,7 +473,7 @@ static int plain_client_mech_step(void *conn_context,
     return result;
 }
 
-static void plain_client_mech_dispose(void *conn_context,
+static void oauthbearer_client_mech_dispose(void *conn_context,
 				      const sasl_utils_t *utils)
 {
     client_context_t *text = (client_context_t *) conn_context;
@@ -485,28 +485,28 @@ static void plain_client_mech_dispose(void *conn_context,
     utils->free(text);
 }
 
-static sasl_client_plug_t plain_client_plugins[] = 
+static sasl_client_plug_t oauthbearer_client_plugins[] = 
 {
     {
-	"PLAIN",			/* mech_name */
+	"OAUTHBEARER",			/* mech_name */
 	0,				/* max_ssf */
 	SASL_SEC_NOANONYMOUS
-	| SASL_SEC_PASS_CREDENTIALS,	/* security_flags */
+	| SASL_SEC_PASS_CREDENTIALS,	   /* security_flags */
 	SASL_FEAT_WANT_CLIENT_FIRST
-	| SASL_FEAT_ALLOWS_PROXY,	/* features */
-	NULL,				/* required_prompts */
-	NULL,				/* glob_context */
-	&plain_client_mech_new,		/* mech_new */
-	&plain_client_mech_step,	/* mech_step */
-	&plain_client_mech_dispose,	/* mech_dispose */
-	NULL,				/* mech_free */
-	NULL,				/* idle */
-	NULL,				/* spare */
-	NULL				/* spare */
+	| SASL_FEAT_ALLOWS_PROXY,	   /* features */
+	NULL,				   /* required_prompts */
+	NULL,				   /* glob_context */
+	&oauthbearer_client_mech_new,	   /* mech_new */
+	&oauthbearer_client_mech_step,	   /* mech_step */
+	&oauthbearer_client_mech_dispose,  /* mech_dispose */
+	NULL,				   /* mech_free */
+	NULL,				   /* idle */
+	NULL,				   /* spare */
+	NULL				   /* spare */
     }
 };
 
-int plain_client_plug_init(sasl_utils_t *utils,
+int oauthbearer_client_plug_init(sasl_utils_t *utils,
 			   int maxversion,
 			   int *out_version,
 			   sasl_client_plug_t **pluglist,
